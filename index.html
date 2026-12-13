@@ -1,0 +1,105 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>旅分帳 TripSplit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4f0;color:#153e34;font:16px system-ui,sans-serif}main{max-width:960px;margin:auto;padding:22px}header{background:#104638;color:white;border-radius:25px;padding:30px;margin-bottom:16px}header p{color:#d0eee1}h1{font-size:clamp(2rem,6vw,3.6rem);margin:.3em 0}h2{margin:0 0 16px}nav,.row,.metrics{display:flex;gap:10px;flex-wrap:wrap;align-items:center}nav{margin-bottom:16px}button,input,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid #b7cec4}button{cursor:pointer;background:white;color:#104638}button.primary,nav button[aria-current=true]{background:#17664f;color:white;border-color:#17664f}button.danger{color:#a03b28}section,.tile{background:white;border:1px solid #d6e4dc;border-radius:18px;padding:20px;margin-bottom:14px}.metrics .tile{background:#e5f2e9;flex:1;min-width:150px;margin:0}.tile strong{display:block;font-size:24px;margin-top:4px}label.field{display:grid;gap:6px;flex:1;min-width:155px}input,select{min-width:0;color:#153e34;background:white}input[type=checkbox]{accent-color:#17664f}.person,.item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #e2ece6;padding:12px 0}.person:last-child,.item:last-child{border:0}.sub{color:#46675d;font-size:.9rem}#status{min-height:26px;margin:0 0 9px;color:#865024}.weight{width:82px}.positive{color:#11674e}.negative{color:#9b3829}article{margin-top:16px}.preview{margin:14px 0;padding:12px;background:#eaf5ed;border-radius:12px}details{margin-top:16px}summary{cursor:pointer}footer{font-size:.9rem;color:#46675d;padding:8px 0}@media(max-width:520px){main{padding:12px}header,section{padding:16px}nav button{flex:1;padding:10px 5px}}
+</style>
+<main><header><div>TRIPSPLIT</div><h1>旅分帳</h1><p id="trip-name"></p><div class="metrics" id="metrics" style="color:#153e34"></div></header>
+<nav aria-label="功能頁籤"><button data-tab="trip">行程</button><button data-tab="add">記帳</button><button data-tab="list">明細</button><button data-tab="settle">結算</button></nav>
+<div id="status" role="status"></div><div id="view"></div><footer>資料儲存在目前的瀏覽器。各筆支出都使用行程設定的同一幣別。</footer></main>
+<script>
+'use strict';
+const currency = ['TWD','JPY','USD','EUR'];
+const demo = {name:'東京四日遊',currency:'TWD',people:[{id:1,name:'小宇'},{id:2,name:'小安'},{id:3,name:'小晴'},{id:4,name:'阿哲'}],expenses:[{id:5,name:'展覽門票',amount:120000,payer:1,mode:'equal',weights:[[1,1],[2,1],[3,1],[4,1]]},{id:6,name:'車站晚餐',amount:90000,payer:2,mode:'equal',weights:[[1,1],[2,1],[3,1]]},{id:7,name:'民宿住宿',amount:360000,payer:3,mode:'weighted',weights:[[1,2],[2,2],[3,1],[4,1]]}],next:8};
+const fresh = () => ({name:'我的旅行',currency:'TWD',people:[],expenses:[],next:1});
+const key = 'tripsplit.v1';
+let state;
+try {state=JSON.parse(localStorage.getItem(key)) || fresh()} catch {state=fresh()}
+let tab='trip', editing=null;
+const el = id => document.getElementById(id);
+const escapeHTML = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nameOf = id => state.people.find(p=>p.id===id)?.name ?? '未知成員';
+const money = n => new Intl.NumberFormat('zh-TW',{style:'currency',currency:state.currency,currencyDisplay:'code',minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100);
+const total = () => state.expenses.reduce((sum,e)=>sum+e.amount,0);
+const message = s => {el('status').textContent=s};
+function save(s){
+  try {localStorage.setItem(key,JSON.stringify(state)); render(); message(s)}
+  catch {render();message('已在目前頁面更新，但瀏覽器無法儲存資料。')}
+}
+function split(amount,weights){
+  const sum=weights.reduce((n,[,w])=>n+w,0);
+  const parts=weights.map(([id,w],index)=>({id,index,value:Math.floor(amount*w/sum),remainder:(amount*w)%sum}));
+  const spare=amount-parts.reduce((n,p)=>n+p.value,0);
+  [...parts].sort((a,b)=>b.remainder-a.remainder || a.index-b.index).slice(0,spare).forEach(p=>p.value++);
+  return parts;
+}
+function settlement(){
+  const balances=new Map(state.people.map(p=>[p.id,0]));
+  for(const e of state.expenses){
+    balances.set(e.payer,balances.get(e.payer)+e.amount);
+    for(const p of split(e.amount,e.weights)) balances.set(p.id,balances.get(p.id)-p.value);
+  }
+  const debt=[], credit=[], transfers=[];
+  for(const [id,value] of balances){if(value<0) debt.push({id,value:-value}); if(value>0) credit.push({id,value})}
+  debt.sort((a,b)=>b.value-a.value);credit.sort((a,b)=>b.value-a.value);
+  let i=0,j=0;
+  while(i<debt.length && j<credit.length){
+    const amount=Math.min(debt[i].value,credit[j].value);
+    transfers.push({from:debt[i].id,to:credit[j].id,amount});
+    debt[i].value-=amount; credit[j].value-=amount;
+    if(!debt[i].value)i++;if(!credit[j].value)j++;
+  }
+  return {balances,transfers};
+}
+function show(t){tab=t;editing=null;message('');render()}
+document.querySelector('nav').onclick=e=>{if(e.target.dataset.tab)show(e.target.dataset.tab)};
+function render(){
+  el('trip-name').textContent=state.name;
+  el('metrics').innerHTML=`<div class="tile">總支出<strong>${money(total())}</strong></div><div class="tile">旅伴<strong>${state.people.length} 人</strong></div><div class="tile">記帳<strong>${state.expenses.length} 筆</strong></div>`;
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab));
+  ({trip:tripView,add:addView,list:listView,settle:settleView}[tab])();
+}
+function tripView(){
+  el('view').innerHTML=`<section><h2>行程設定</h2><form id="trip-form" class="row"><label class="field">行程名稱<input id="title" maxlength="40" required value="${escapeHTML(state.name)}"></label><label class="field">記帳幣別<select id="currency" ${state.expenses.length?'disabled':''}>${currency.map(c=>`<option ${c===state.currency?'selected':''}>${c}</option>`).join('')}</select></label><button class="primary">儲存設定</button></form>${state.expenses.length?'<p class="sub">已有支出時，幣別會鎖定。</p>':''}</section>
+  <section><h2>旅伴</h2><form id="member-form" class="row"><label class="field">成員姓名<input id="member" required maxlength="20" placeholder="例如小宇"></label><button class="primary">新增成員</button></form>
+  <article>${state.people.map(p=>`<div class="person"><strong>${escapeHTML(p.name)}</strong><button data-remove="${p.id}" class="danger">移除</button></div>`).join('')||'<p class="sub">先新增旅伴，就能開始記帳。</p>'}</article></section>
+  <section class="row"><button id="demo">載入東京範例</button><button id="reset" class="danger">清空行程</button></section>`;
+  el('trip-form').onsubmit=e=>{e.preventDefault();const title=el('title').value.trim();if(!title)return message('請填寫行程名稱。');state.name=title;state.currency=el('currency').value;save('行程設定已儲存。')};
+  el('member-form').onsubmit=e=>{e.preventDefault();const name=el('member').value.trim();if(!name||state.people.some(p=>p.name===name))return message('請輸入未使用的成員姓名。');if(state.people.length>=40)return message('最多可加入 40 位成員。');state.people.push({id:state.next++,name});save('已新增成員。');el('member').focus()};
+  document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{const id=Number(b.dataset.remove);if(state.expenses.some(e=>e.payer===id||e.weights.some(([p])=>p===id)))return message('這位旅伴有相關支出，請先調整明細。');state.people=state.people.filter(p=>p.id!==id);save('已移除成員。')});
+  el('demo').onclick=()=>{if((state.people.length||state.expenses.length||state.name!=='我的旅行')&&!confirm('以東京範例取代目前行程？'))return;state=structuredClone(demo);save('已載入東京四日遊範例。')};
+  el('reset').onclick=()=>{if(confirm('確定清空目前行程和所有支出？')){state=fresh();save('已清空行程。')}};
+}
+function addView(){
+  if(!state.people.length){el('view').innerHTML='<section><h2>記帳</h2><p>請先在「行程」新增旅伴。</p></section>';return}
+  const old=state.expenses.find(e=>e.id===editing);
+  const options=state.people.map(p=>`<option value="${p.id}" ${old?.payer===p.id?'selected':''}>${escapeHTML(p.name)}</option>`).join('');
+  el('view').innerHTML=`<section><h2>${old?'編輯支出':'新增支出'}</h2><form id="expense"><div class="row"><label class="field">項目<input id="expense-name" required maxlength="60" value="${escapeHTML(old?.name||'')}"></label>
+  <label class="field">金額（${state.currency}）<input id="amount" type="number" min="0.01" max="10000000" step="0.01" required value="${old?old.amount/100:''}"></label>
+  <label class="field">付款人<select id="payer">${options}</select></label><label class="field">分攤方式<select id="mode"><option value="equal">平均分攤</option><option value="weighted" ${old?.mode==='weighted'?'selected':''}>自訂比例</option></select></label></div>
+  <article><strong>分攤成員</strong>${state.people.map(p=>{const w=old?.weights.find(([id])=>id===p.id);return `<div class="person"><label><input type="checkbox" data-person="${p.id}" ${!old||w?'checked':''}> ${escapeHTML(p.name)}</label><input class="weight" id="weight-${p.id}" type="number" min="1" max="1000" step="1" value="${w?.[1]||1}" aria-label="${escapeHTML(p.name)}的分攤權重"></div>`}).join('')}</article>
+  <div class="preview" id="preview" aria-live="polite"></div><div class="row"><button class="primary">${old?'儲存修改':'新增支出'}</button>${old?'<button type="button" id="cancel">取消</button>':''}</div></form></section>`;
+  function readForm(){
+    const amount=Math.round(Number(el('amount').value)*100), mode=el('mode').value;
+    const weights=[...document.querySelectorAll('[data-person]')].filter(c=>c.checked).map(c=>[Number(c.dataset.person),mode==='equal'?1:Number(el('weight-'+c.dataset.person).value)]);
+    return {name:el('expense-name').value.trim(),amount,payer:Number(el('payer').value),mode,weights};
+  }
+  function valid(x){return x.amount>0&&x.amount<=1000000000&&el('amount').validity.valid&&x.weights.length&&x.weights.every(([,w])=>Number.isInteger(w)&&w>=1&&w<=1000)}
+  function preview(){
+    document.querySelectorAll('[data-person]').forEach(c=>{const input=el('weight-'+c.dataset.person);input.hidden=el('mode').value==='equal';input.disabled=input.hidden||!c.checked;input.required=!input.disabled});
+    const x=readForm();
+    el('preview').textContent=valid(x)?'分攤預覽　'+split(x.amount,x.weights).map(p=>nameOf(p.id)+' '+money(p.value)).join('　'):'輸入有效金額並至少選一位分攤成員。';
+  }
+  el('expense').oninput=preview; if(old)el('cancel').onclick=()=>show('list');preview();
+  el('expense').onsubmit=e=>{e.preventDefault();const x=readForm();if(!x.name||!valid(x))return message('請確認項目、金額、分攤成員與權重。');if(old)state.expenses=state.expenses.map(item=>item.id===old.id?{...x,id:old.id}:item);else state.expenses.push({...x,id:state.next++});tab='list';editing=null;save(old?'修改已儲存。':'支出已新增。')};
+}
+function listView(){
+  el('view').innerHTML=`<section><h2>支出明細</h2>${[...state.expenses].reverse().map(e=>`<div class="item"><div><strong>${escapeHTML(e.name)} · ${money(e.amount)}</strong><div class="sub">${escapeHTML(nameOf(e.payer))}付款 · ${e.mode==='equal'?'平均':'自訂比例'} · ${e.weights.length} 人</div><details><summary>分攤金額</summary>${split(e.amount,e.weights).map(p=>`<div>${escapeHTML(nameOf(p.id))}　${money(p.value)}</div>`).join('')}</details></div><div class="row"><button data-edit="${e.id}">編輯</button><button data-delete="${e.id}" class="danger">刪除</button></div></div>`).join('')||'<p>目前沒有支出。</p>'}</section>`;
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{tab='add';editing=Number(b.dataset.edit);message('');render()});
+  document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{if(confirm('確定刪除這筆支出？')){state.expenses=state.expenses.filter(e=>e.id!==Number(b.dataset.delete));save('支出已刪除。')}});
+}
+function settleView(){
+  const {balances,transfers}=settlement();
+  el('view').innerHTML=`<section><h2>轉帳建議</h2>${transfers.map(t=>`<div class="item"><strong>${escapeHTML(nameOf(t.from))} 付給 ${escapeHTML(nameOf(t.to))}</strong><strong>${money(t.amount)}</strong></div>`).join('')||'<p>目前沒有需要轉帳的金額。</p>'}</section>
+  <section><h2>成員淨額</h2>${[...balances].map(([id,n])=>`<div class="item"><strong>${escapeHTML(nameOf(id))}</strong><span class="${n>0?'positive':n<0?'negative':''}">${n>0?'應收':n<0?'應付':'已平衡'}　${money(Math.abs(n))}</span></div>`).join('')||'<p>尚未新增成員。</p>'}</section>`;
+}
+render();
+</script></html>
