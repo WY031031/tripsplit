@@ -1,6 +1,7 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>旅分帳 TripSplit</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff4f0;color:#153e34;font:16px system-ui,sans-serif}main{max-width:960px;margin:auto;padding:22px}header{background:#104638;color:white;border-radius:25px;padding:30px;margin-bottom:16px}header p{color:#d0eee1}h1{font-size:clamp(2rem,6vw,3.6rem);margin:.3em 0}h2{margin:0 0 16px}nav,.row,.metrics{display:flex;gap:10px;flex-wrap:wrap;align-items:center}nav{margin-bottom:16px}button,input,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid #b7cec4}button{cursor:pointer;background:white;color:#104638}button.primary,nav button[aria-current=true]{background:#17664f;color:white;border-color:#17664f}button.danger{color:#a03b28}section,.tile{background:white;border:1px solid #d6e4dc;border-radius:18px;padding:20px;margin-bottom:14px}.metrics .tile{background:#e5f2e9;flex:1;min-width:150px;margin:0}.tile strong{display:block;font-size:24px;margin-top:4px}label.field{display:grid;gap:6px;flex:1;min-width:155px}input,select{min-width:0;color:#153e34;background:white}input[type=checkbox]{accent-color:#17664f}.person,.item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #e2ece6;padding:12px 0}.person:last-child,.item:last-child{border:0}.sub{color:#46675d;font-size:.9rem}#status{min-height:26px;margin:0 0 9px;color:#865024}.weight{width:82px}.positive{color:#11674e}.negative{color:#9b3829}article{margin-top:16px}.preview{margin:14px 0;padding:12px;background:#eaf5ed;border-radius:12px}details{margin-top:16px}summary{cursor:pointer}footer{font-size:.9rem;color:#46675d;padding:8px 0}@media(max-width:520px){main{padding:12px}header,section{padding:16px}nav button{flex:1;padding:10px 5px}}
+#settlement-text{width:100%;min-height:9rem;padding:10px;font:inherit;border:1px solid #b7cec4;border-radius:10px;color:#153e34}#settlement-fallback{margin-top:12px}
 </style>
 <main><header><div>TRIPSPLIT</div><h1>旅分帳</h1><p id="trip-name"></p><div class="metrics" id="metrics" style="color:#153e34"></div></header>
 <nav aria-label="功能頁籤"><button data-tab="trip">行程</button><button data-tab="add">記帳</button><button data-tab="list">明細</button><button data-tab="settle">結算</button></nav>
@@ -96,10 +97,31 @@ function listView(){
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{tab='add';editing=Number(b.dataset.edit);message('');render()});
   document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{if(confirm('確定刪除這筆支出？')){state.expenses=state.expenses.filter(e=>e.id!==Number(b.dataset.delete));save('支出已刪除。')}});
 }
+function settlementText(transfers){
+  const lines=transfers.map(t=>nameOf(t.from)+' 付給 '+nameOf(t.to)+' '+money(t.amount));
+  return [state.name+'｜旅分帳結算','總支出 '+money(total()),...lines].join('\n');
+}
 function settleView(){
   const {balances,transfers}=settlement();
-  el('view').innerHTML=`<section><h2>轉帳建議</h2>${transfers.map(t=>`<div class="item"><strong>${escapeHTML(nameOf(t.from))} 付給 ${escapeHTML(nameOf(t.to))}</strong><strong>${money(t.amount)}</strong></div>`).join('')||'<p>目前沒有需要轉帳的金額。</p>'}</section>
+  el('view').innerHTML=`<section><div class="row"><h2>轉帳建議</h2>${transfers.length?'<button type="button" id="copy-settlement">複製結算結果</button>':''}</div>${transfers.map(t=>`<div class="item"><strong>${escapeHTML(nameOf(t.from))} 付給 ${escapeHTML(nameOf(t.to))}</strong><strong>${money(t.amount)}</strong></div>`).join('')||'<p>目前沒有需要轉帳的金額。</p>'}${transfers.length?'<div id="settlement-fallback" hidden><label>可手動複製結算文字<textarea id="settlement-text" readonly></textarea></label></div>':''}<p id="copy-status" role="status"></p></section>
   <section><h2>成員淨額</h2>${[...balances].map(([id,n])=>`<div class="item"><strong>${escapeHTML(nameOf(id))}</strong><span class="${n>0?'positive':n<0?'negative':''}">${n>0?'應收':n<0?'應付':'已平衡'}　${money(Math.abs(n))}</span></div>`).join('')||'<p>尚未新增成員。</p>'}</section>`;
+  if(!transfers.length)return;
+  const button=el('copy-settlement');
+  const summary=settlementText(transfers);
+  button.onclick=async()=>{
+    try {
+      await navigator.clipboard.writeText(summary);
+      if(button.isConnected)el('copy-status').textContent='已複製，可貼到旅伴群組。';
+    } catch {
+      if(!button.isConnected)return;
+      el('settlement-fallback').hidden=false;
+      const field=el('settlement-text');
+      field.value=summary;
+      field.focus();
+      field.select();
+      el('copy-status').textContent='請手動複製選取的文字。';
+    }
+  };
 }
 render();
 </script></html>
