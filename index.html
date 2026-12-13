@@ -1,10 +1,40 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>旅分帳 TripSplit</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eff4f0;color:#153e34;font:16px system-ui,sans-serif}main{max-width:960px;margin:auto;padding:22px}header{background:#104638;color:white;border-radius:25px;padding:30px;margin-bottom:16px}header p{color:#d0eee1}h1{font-size:clamp(2rem,6vw,3.6rem);margin:.3em 0}h2{margin:0 0 16px}nav,.row,.metrics{display:flex;gap:10px;flex-wrap:wrap;align-items:center}nav{margin-bottom:16px}button,input,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid #b7cec4}button{cursor:pointer;background:white;color:#104638}button.primary,nav button[aria-current=true]{background:#17664f;color:white;border-color:#17664f}button.danger{color:#a03b28}section,.tile{background:white;border:1px solid #d6e4dc;border-radius:18px;padding:20px;margin-bottom:14px}.metrics .tile{background:#e5f2e9;flex:1;min-width:150px;margin:0}.tile strong{display:block;font-size:24px;margin-top:4px}label.field{display:grid;gap:6px;flex:1;min-width:155px}input,select{min-width:0;color:#153e34;background:white}input[type=checkbox]{accent-color:#17664f}.person,.item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #e2ece6;padding:12px 0}.person:last-child,.item:last-child{border:0}.sub{color:#46675d;font-size:.9rem}#status{min-height:26px;margin:0 0 9px;color:#865024}.weight{width:82px}.positive{color:#11674e}.negative{color:#9b3829}article{margin-top:16px}.preview{margin:14px 0;padding:12px;background:#eaf5ed;border-radius:12px}details{margin-top:16px}summary{cursor:pointer}footer{font-size:.9rem;color:#46675d;padding:8px 0}@media(max-width:520px){main{padding:12px}header,section{padding:16px}nav button{flex:1;padding:10px 5px}}
-#settlement-text{width:100%;min-height:9rem;padding:10px;font:inherit;border:1px solid #b7cec4;border-radius:10px;color:#153e34}#settlement-fallback{margin-top:12px}
+:root{
+  --page:#eff4f0;--ink:#153e34;--hero:#104638;--hero-text:#d0eee1;
+  --accent:#17664f;--line:#b7cec4;--card-line:#d6e4dc;--divider:#e2ece6;
+  --metric:#e5f2e9;--preview:#eaf5ed;--muted:#46675d;
+}
+:root[data-theme="ocean"]{
+  --page:#edf4fa;--ink:#183951;--hero:#123752;--hero-text:#d3e9fa;
+  --accent:#1e5b81;--line:#b2cadb;--card-line:#d3e0eb;--divider:#dce8f1;
+  --metric:#e0effa;--preview:#e7f2fa;--muted:#466378;
+}
+:root[data-theme="plum"]{
+  --page:#f6eff7;--ink:#432947;--hero:#4c2853;--hero-text:#f4dcf3;
+  --accent:#753d79;--line:#d4bed7;--card-line:#e6d7e9;--divider:#eee2ef;
+  --metric:#f1e3f3;--preview:#f6eaf7;--muted:#6d526f;
+}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:16px system-ui,sans-serif}main{max-width:960px;margin:auto;padding:22px}header{background:var(--hero);color:white;border-radius:25px;padding:30px;margin-bottom:16px}header p{color:var(--hero-text)}h1{font-size:clamp(2rem,6vw,3.6rem);margin:.3em 0}h2{margin:0 0 16px}nav,.row,.metrics{display:flex;gap:10px;flex-wrap:wrap;align-items:center}nav{margin-bottom:16px}button,input,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid var(--line)}button{cursor:pointer;background:white;color:var(--hero)}button.primary,nav button[aria-current=true]{background:var(--accent);color:white;border-color:var(--accent)}button.danger{color:#a03b28}section,.tile{background:white;border:1px solid var(--card-line);border-radius:18px;padding:20px;margin-bottom:14px}.metrics .tile{background:var(--metric);flex:1;min-width:150px;margin:0}.tile strong{display:block;font-size:24px;margin-top:4px}label.field{display:grid;gap:6px;flex:1;min-width:155px}input,select{min-width:0;color:var(--ink);background:white}input[type=checkbox]{accent-color:var(--accent)}.person,.item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--divider);padding:12px 0}.person:last-child,.item:last-child{border:0}.sub{color:var(--muted);font-size:.9rem}#status{min-height:26px;margin:0 0 9px;color:#865024}.weight{width:82px}.positive{color:#11674e}.negative{color:#9b3829}article{margin-top:16px}.preview{margin:14px 0;padding:12px;background:var(--preview);border-radius:12px}details{margin-top:16px}summary{cursor:pointer}footer{font-size:.9rem;color:var(--muted);padding:8px 0}@media(max-width:520px){main{padding:12px}header,section{padding:16px}nav button{flex:1;padding:10px 5px}}
+#settlement-text{width:100%;min-height:9rem;padding:10px;font:inherit;border:1px solid var(--line);border-radius:10px;color:var(--ink)}#settlement-fallback{margin-top:12px}
+header .metrics{color:var(--ink)}
+.appearance{margin:0 0 16px;border:1px solid var(--card-line);border-radius:12px;background:white}
+.appearance summary{padding:10px 14px;font-weight:600}
+.appearance .row{padding:0 14px 14px}
+:root[data-layout="compact"] section{padding:12px 16px;margin-bottom:9px;border-radius:12px}
+:root[data-layout="compact"] header{padding:16px}
+:root[data-layout="compact"] .person,:root[data-layout="compact"] .item{padding-block:7px}
+:root[data-layout="compact"] article{margin-top:9px}
 </style>
-<main><header><div>TRIPSPLIT</div><h1>旅分帳</h1><p id="trip-name"></p><div class="metrics" id="metrics" style="color:#153e34"></div></header>
+<main><header><div>TRIPSPLIT</div><h1>旅分帳</h1><p id="trip-name"></p><div class="metrics" id="metrics"></div></header>
 <nav aria-label="功能頁籤"><button data-tab="trip">行程</button><button data-tab="add">記帳</button><button data-tab="list">明細</button><button data-tab="settle">結算</button></nav>
+<details class="appearance">
+  <summary>外觀</summary>
+  <div class="row">
+    <label class="field">主色<select id="appearance-theme"><option value="forest">森林綠</option><option value="ocean">海洋藍</option><option value="plum">莓果紫</option></select></label>
+    <label class="field">版面<select id="appearance-layout"><option value="comfortable">舒適</option><option value="compact">緊湊</option></select></label>
+  </div>
+</details>
 <div id="status" role="status"></div><div id="view"></div><footer>資料儲存在目前的瀏覽器。各筆支出都使用行程設定的同一幣別。</footer></main>
 <script>
 'use strict';
@@ -16,6 +46,29 @@ let state;
 try {state=JSON.parse(localStorage.getItem(key)) || fresh()} catch {state=fresh()}
 let tab='trip', editing=null;
 const el = id => document.getElementById(id);
+const appearanceKey = 'tripsplit.appearance.v1';
+const themeSelect = el('appearance-theme');
+const layoutSelect = el('appearance-layout');
+function applyAppearance(){
+  document.documentElement.dataset.theme=themeSelect.value;
+  document.documentElement.dataset.layout=layoutSelect.value;
+}
+try {
+  const saved=JSON.parse(localStorage.getItem(appearanceKey));
+  if(['forest','ocean','plum'].includes(saved?.theme))themeSelect.value=saved.theme;
+  if(['comfortable','compact'].includes(saved?.layout))layoutSelect.value=saved.layout;
+} catch {}
+applyAppearance();
+function changeAppearance(){
+  applyAppearance();
+  try {
+    localStorage.setItem(appearanceKey,JSON.stringify({theme:themeSelect.value,layout:layoutSelect.value}));
+  } catch {
+    el('status').textContent='外觀已切換，但瀏覽器無法記住這項設定。';
+  }
+}
+themeSelect.onchange=changeAppearance;
+layoutSelect.onchange=changeAppearance;
 const escapeHTML = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nameOf = id => state.people.find(p=>p.id===id)?.name ?? '未知成員';
 const money = n => new Intl.NumberFormat('zh-TW',{style:'currency',currency:state.currency,currencyDisplay:'code',minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100);
